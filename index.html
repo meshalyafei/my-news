@@ -150,6 +150,15 @@ dialog.dt::backdrop{background:rgb(0 0 0/.6)}
 .dtl{display:flex;flex-wrap:wrap;gap:6px}
 .dtl .chip{margin:0;padding:2px 10px;border-radius:999px;background:color-mix(in srgb,var(--c) 12%,transparent)}
 .go{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--c);color:#fff;font-weight:600;text-decoration:none;margin-top:6px}
+.cd{display:inline-block;margin-left:8px;padding:1px 10px;border-radius:999px;background:var(--c);color:#fff;font-size:13px;vertical-align:1px}
+.facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:4px 0 16px;padding:12px 14px;background:var(--panel);border-radius:10px;font-size:15px}
+.facts dt{color:var(--mute);font-weight:600}
+.facts dd{margin:0}
+.about{margin-top:6px;padding-top:14px;border-top:1px solid var(--rule)}
+.about h3{font:700 17px/1.2 Archivo,sans-serif;margin:0 0 8px}
+.about p{margin:0 0 6px;font-size:15px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:420px){.facts{grid-template-columns:minmax(0,1fr);gap:0}.facts dd{margin-bottom:8px}}
 .dtx{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:1px solid var(--rule);background:var(--bg);color:var(--ink);font-size:24px;line-height:1;cursor:pointer}
 @media(max-width:640px){.dtin{grid-template-columns:minmax(0,1fr);padding:20px 16px}.dtin .pst.big,.dtin .tile.big{max-width:220px;margin:0 auto}}
 @media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
@@ -214,11 +223,17 @@ const reg=x=>(REG.push({...x,color:x.color||(CUR&&CUR.color),cat:CUR&&CUR.name})
 function tile(x,cls){const t=String(x.title||''),sm=cls==='sm';return `<span class="tile ${cls}" style="--c:${esc(x.color||(CUR&&CUR.color)||'#555')}" aria-hidden="true">${esc(sm?t.replace(/[^A-Za-z0-9 ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase():t)}</span>`}
 function openD(i){
   const x=REG[i];if(!x)return;
-  const d=document.getElementById('dt');
+  const d=document.getElementById('dt'),dt=x.details||{};
   const labs=[x.cat,x.tag,x.kind==='sale'?'Sale':x.kind==='event'?'Event':'',x.exclusive===true?'Exclusive':x.exclusive===false?'Third-party':'',x.sub].filter((v,k,a)=>v&&a.indexOf(v)===k);
   const when=x.date?fmt(x.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'';
+  let cd='';
+  if(x.date&&!x.url){const n=Math.round((Date.parse(x.date)-Date.parse(today()))/864e5),ev=!!x.kind;
+    cd=n<0?'':n===0?(ev?'Today':'Out today'):n===1?(ev?'Tomorrow':'Out tomorrow'):(ev?'In ':'Out in ')+n+' days';}
+  const top=[...(dt.watch?[['Where to watch',dt.watch]]:[]),...(dt.rating?[['Age rating',dt.rating]]:[])],facts=(dt.facts||[]).slice(0,7),dl=l=>l.length?`<dl class="facts">${l.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:'';
+  const wl=dt.from?'https://en.wikipedia.org/wiki/'+encodeURIComponent(String(dt.from).replace(/ /g,'_')):'';
+  const book=dt.book&&safeUrl(dt.book)!=='#'?dt.book:'';
   d.style.setProperty('--c',x.color||'#555');
-  d.querySelector('.dtin').innerHTML=`${img(x.image,'pst big')||tile(x,'big')}<div><div class="dtl">${labs.map(l=>`<span class="chip">${esc(l)}</span>`).join('')}</div><h2>${esc(x.title)}</h2>${when?`<p class="dtd">${x.url?'Published ':''}${esc(when)}</p>`:''}${x.summary||x.note?`<p class="dtb">${esc(x.summary||x.note)}</p>`:''}${x.source?`<p class="src">Source: ${esc(x.source)}</p>`:''}${x.url&&safeUrl(x.url)!=='#'?`<a class="go" href="${esc(x.url)}" target="_blank" rel="noopener">Read the full story</a>`:''}</div>`;
+  d.querySelector('.dtin').innerHTML=`${img(x.image,'pst big')||tile(x,'big')}<div><div class="dtl">${labs.map(l=>`<span class="chip">${esc(l)}</span>`).join('')}</div><h2>${esc(x.title)}</h2>${when?`<p class="dtd">${x.url?'Published ':''}${esc(when)}${cd?` <span class="cd">${esc(cd)}</span>`:''}</p>`:''}${x.summary||x.note?`<p class="dtb">${esc(x.summary||x.note)}</p>`:''}${dl(top)}${dt.about||facts.length?`<div class="about"><h3>About ${esc(dt.from||'')}</h3>${dl(facts)}${dt.about?`<p>${esc(dt.about)}</p>`:''}<p class="src">From Wikipedia: <a href="${esc(wl)}" target="_blank" rel="noopener">${esc(dt.from)}</a></p></div>`:''}${x.source?`<p class="src">Source: ${esc(x.source)}</p>`:''}<div class="btns">${x.url&&safeUrl(x.url)!=='#'?`<a class="go" href="${esc(x.url)}" target="_blank" rel="noopener">Read the full story</a>`:''}${book?`<a class="go" href="${esc(book)}" target="_blank" rel="noopener">Book at Novo</a>`:''}</div></div>`;
   d.showModal();d.querySelector('.dtx').focus();
 }
 
