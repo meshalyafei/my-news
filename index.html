@@ -131,6 +131,27 @@ nav.subs[hidden]{display:none}
 .cols.five{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
 footer{padding-block:20px 40px;color:var(--mute);font-size:14px;border-top:1px solid var(--rule)}
 .err{padding:24px;background:var(--panel);border-radius:8px}
+.tap{cursor:pointer;transition:background .15s}
+.tap:hover{background:color-mix(in srgb,var(--c,#888) 6%,transparent)}
+.tap:focus-visible{outline:2px solid var(--c,var(--ink));outline-offset:2px}
+.story.tap{border-radius:8px}
+.tile{display:flex;align-items:flex-end;aspect-ratio:2/3;width:100%;border-radius:6px;padding:8px;color:#fff;background:linear-gradient(160deg,color-mix(in srgb,var(--c,#555) 80%,#fff),color-mix(in srgb,var(--c,#555) 70%,#000));font:800 13px/1.15 Archivo,sans-serif;overflow:hidden;overflow-wrap:anywhere}
+.tile.sm{width:48px;flex:0 0 48px;padding:4px;font-size:15px;justify-content:center;align-items:center}
+.tile.big{font-size:28px;padding:20px}
+dialog.dt{border:none;padding:0;border-radius:14px;width:min(760px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgb(0 0 0/.35)}
+dialog.dt[open]{animation:pop .22s ease-out}
+dialog.dt::backdrop{background:rgb(0 0 0/.6)}
+@keyframes pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+.dtin{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:24px;padding:24px;border-top:6px solid var(--c)}
+.dtin .pst.big{width:100%;border-radius:10px}
+.dtin h2{font:900 clamp(24px,4vw,34px)/1.1 Archivo,sans-serif;margin:8px 0 6px;padding-right:36px}
+.dtd{font-weight:600;color:var(--c);margin:0 0 12px}
+.dtb{font-size:17px;margin:0 0 14px}
+.dtl{display:flex;flex-wrap:wrap;gap:6px}
+.dtl .chip{margin:0;padding:2px 10px;border-radius:999px;background:color-mix(in srgb,var(--c) 12%,transparent)}
+.go{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--c);color:#fff;font-weight:600;text-decoration:none;margin-top:6px}
+.dtx{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:1px solid var(--rule);background:var(--bg);color:var(--ink);font-size:24px;line-height:1;cursor:pointer}
+@media(max-width:640px){.dtin{grid-template-columns:minmax(0,1fr);padding:20px 16px}.dtin .pst.big,.dtin .tile.big{max-width:220px;margin:0 auto}}
 @media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.one .grid2{grid-template-columns:minmax(0,1fr)}.meta{text-align:left}.day{flex-basis:160px}nav a{padding:0 12px;font-size:14px}}
 [hidden]{display:none!important}
@@ -179,17 +200,32 @@ img{max-width:100%}
 
 <main class="band"><div class="wrap" id="main"></div></main>
 
-<footer class="band"><div class="wrap">Refreshed every morning at about 7:45 AM Doha time. Each story links to its source. Ask Claude in the project to add a section, or to follow a specific show, film, game or topic. <button class="lockbtn" id="relock" type="button">Lock this device</button></div></footer>
+<dialog id="dt" class="dt" aria-label="Details"><button class="dtx" type="button" aria-label="Close">&times;</button><div class="dtin"></div></dialog>
+
+<footer class="band"><div class="wrap">Refreshed every morning at about 7:45 AM Doha time. Tap any story or release for details, a bigger poster and a link to its source. Ask Claude in the project to add a section, or to follow a specific show, film, game or topic. <button class="lockbtn" id="relock" type="button">Lock this device</button></div></footer>
 
 <script>
 {
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeUrl=u=>/^https:\/\//.test(u||'')?u:'#';
 const fmt=(d,o)=>new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',Object.assign({timeZone:'UTC'},o));
-let data=null,IMGS={};
+let REG=[],CUR=null,data=null,IMGS={};
+const reg=x=>(REG.push({...x,color:x.color||(CUR&&CUR.color),cat:CUR&&CUR.name}),REG.length-1);
+function tile(x,cls){const t=String(x.title||''),sm=cls==='sm';return `<span class="tile ${cls}" style="--c:${esc(x.color||(CUR&&CUR.color)||'#555')}" aria-hidden="true">${esc(sm?t.replace(/[^A-Za-z0-9 ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase():t)}</span>`}
+function openD(i){
+  const x=REG[i];if(!x)return;
+  const d=document.getElementById('dt');
+  const labs=[x.cat,x.tag,x.kind==='sale'?'Sale':x.kind==='event'?'Event':'',x.exclusive===true?'Exclusive':x.exclusive===false?'Third-party':'',x.sub].filter((v,k,a)=>v&&a.indexOf(v)===k);
+  const when=x.date?fmt(x.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'';
+  d.style.setProperty('--c',x.color||'#555');
+  d.querySelector('.dtin').innerHTML=`${img(x.image,'pst big')||tile(x,'big')}<div><div class="dtl">${labs.map(l=>`<span class="chip">${esc(l)}</span>`).join('')}</div><h2>${esc(x.title)}</h2>${when?`<p class="dtd">${x.url?'Published ':''}${esc(when)}</p>`:''}${x.summary||x.note?`<p class="dtb">${esc(x.summary||x.note)}</p>`:''}${x.source?`<p class="src">Source: ${esc(x.source)}</p>`:''}${x.url&&safeUrl(x.url)!=='#'?`<a class="go" href="${esc(x.url)}" target="_blank" rel="noopener">Read the full story</a>`:''}</div>`;
+  d.showModal();d.querySelector('.dtx').focus();
+}
+
 
 function route(){
   if(!data)return;
+  REG=[];CUR=null;
   const [id,view0,sub0]=(location.hash||'').slice(1).split('/');
   const groups=data.groups;
   let g=groups.find(x=>x.id===id),cur=null;
@@ -203,8 +239,9 @@ function route(){
     g.categories.map(c=>`<a href="#${esc(c.id)}" style="--c:${esc(c.color)}" aria-current="${cur===c}"><span class="sw"></span>${esc(c.name)}</a>`).join('');
   const m=document.getElementById('main'),cal=document.getElementById('cal');
   cal.hidden=true;
+  CUR=cur;
   if(!cur){
-    m.innerHTML=`<p class="hint" style="margin:8px 0 16px">Top story in each section. Tap a card to open it.</p><div class="cards">${g.categories.map(card).join('')}</div>`;
+    m.innerHTML=`<p class="hint" style="margin:8px 0 16px">Top story in each section. Tap a card to open it, then tap any item for details.</p><div class="cards">${g.categories.map(card).join('')}</div>`;
     return;
   }
   const subs=cur.subs||[],subId=x=>x.toLowerCase().replace(/[^a-z0-9]+/g,'-');
@@ -233,7 +270,7 @@ function route(){
     <div class="views" role="navigation" aria-label="${esc(cur.name)} views">${views.map(([k,l,n])=>`<a href="#${esc(cur.id)}/${k}" aria-current="${k===view}">${l} <span class="n">${n}</span></a>`).join('')}</div>${body}</section>`;
 }
 
-function agenda(list){return `<ol class="agenda">${list.map(u=>`<li class="${u.kind==='sale'||u.kind==='event'?'k-'+u.kind:''}"><span class="ad"><b>${esc(fmt(u.date,{day:'numeric'}))}</b>${esc(fmt(u.date,{month:'short'}))}<i>${esc(fmt(u.date,{weekday:'short'}))}</i></span><span class="at">${img(u.image,'pst sm')}<span>${u.kind==='sale'||u.kind==='event'?`<span class="kb">${u.kind==='sale'?'Sale':'Event'}</span>`:''}<b>${esc(u.title)}</b>${u.note?`<span class="hint">${esc(u.note)}</span>`:''}</span></span></li>`).join('')}</ol>`}
+function agenda(list){return `<ol class="agenda">${list.map(u=>`<li class="tap ${u.kind==='sale'||u.kind==='event'?'k-'+u.kind:''}" data-d="${reg(u)}" tabindex="0"><span class="ad"><b>${esc(fmt(u.date,{day:'numeric'}))}</b>${esc(fmt(u.date,{month:'short'}))}<i>${esc(fmt(u.date,{weekday:'short'}))}</i></span><span class="at">${img(u.image,'pst sm')||(CUR&&CUR.posters&&!u.kind?tile(u,'sm'):'')}<span>${u.kind==='sale'||u.kind==='event'?`<span class="kb">${u.kind==='sale'?'Sale':'Event'}</span>`:''}<b>${esc(u.title)}</b>${u.note?`<span class="hint">${esc(u.note)}</span>`:''}</span></span></li>`).join('')}</ol>`}
 function split(list,render,extra){
   const ex=list.filter(x=>x.exclusive===true&&!x.kind),tp=list.filter(x=>x.exclusive===false&&!x.kind),other=list.filter(x=>x.kind||typeof x.exclusive!=='boolean');
   const col=(h,l,empty)=>`<div><h4 class="colh">${h} <span class="n">${l.length}</span></h4>${l.length?render(l):`<p class="none">${empty}</p>`}</div>`;
@@ -270,8 +307,8 @@ function salesBlock(cats,grouped){
 
 function img(src,cls){const u=IMGS[src];return u&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u)?`<img class="${cls}" src="${u}" alt="" loading="lazy">`:''}
 function story(s,lead){
-  const pic=img(s.image,'pst');
-  return `<article class="story${lead?' lead':''}${pic?' withpic':''}">${pic}<div><span class="chip">${esc(s.tag)}</span><h4><a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${esc(s.title)}</a></h4><p>${esc(s.summary)}</p><div class="src">${esc(s.source)}, ${esc(fmt(s.date,{day:'numeric',month:'short'}))}</div></div></article>`;
+  const pic=img(s.image,'pst')||(CUR&&CUR.id==='novo'?tile(s,''):'');
+  return `<article class="story tap${lead?' lead':''}${pic?' withpic':''}" data-d="${reg(s)}" tabindex="0">${pic}<div><span class="chip">${esc(s.tag)}</span><h4>${esc(s.title)}</h4><p>${esc(s.summary)}</p><div class="src">${esc(s.source)}, ${esc(fmt(s.date,{day:'numeric',month:'short'}))}</div></div></article>`;
 }
 
 function drawCal(cats){
@@ -295,6 +332,11 @@ document.getElementById('prev').addEventListener('click',()=>step(-1));
 document.getElementById('next').addEventListener('click',()=>step(1));
 document.getElementById('days').addEventListener('keydown',e=>{if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
 window.addEventListener('hashchange',route);
+const MAIN=document.getElementById('main'),DT=document.getElementById('dt');
+MAIN.addEventListener('click',e=>{if(e.target.closest('a'))return;const t=e.target.closest('[data-d]');if(t)openD(+t.dataset.d)});
+MAIN.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-d]')){e.preventDefault();openD(+e.target.dataset.d)}});
+DT.addEventListener('click',e=>{if(e.target===DT)DT.close()});
+DT.querySelector('.dtx').addEventListener('click',()=>DT.close());
 
 const B=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
 const KEY='myNewsKey';
