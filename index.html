@@ -387,7 +387,7 @@ function route(){
     body=salesBlock([cur],false);
   }else{
     body=chips+(cur.split?split(ups,agenda,'Events and sales'):(ups.length?agenda(ups):'<p class="none">Nothing with an exact date yet.</p>'))+
-      (later.length?`<h3 class="laterh"><span class="sw"></span>Later <span class="n">${later.length}</span></h3><p class="focus">Announced, but no exact date yet. Moves up when a date is set.</p>${cur.split?split(later,agendaLater,'Platforms not confirmed yet'):agendaLater(later)}`:'');
+      (later.length||(cur.posters&&cur.id!=='novo')?`<h3 class="laterh"><span class="sw"></span>Later <span class="n">${later.length}</span></h3><p class="focus">Announced, but no exact date yet (like "Spring 2027" or "2028"). Moves up when a date is set.</p>${later.length?(cur.split?split(later,agendaLater,'Platforms not confirmed yet'):agendaLater(later)):'<p class="none">Nothing here yet. The next morning refresh searches every announced title and fills this in.</p>'}`:'');
   }
   m.innerHTML=`<section class="sec one" style="--c:${esc(cur.color)}"><h3><span class="sw"></span>${esc(cur.name)}</h3><p class="focus">${esc(cur.focus)}</p>
     <div class="views" role="navigation" aria-label="${esc(cur.name)} views">${views.map(([k,l,n])=>`<a href="#${esc(cur.id)}/${k}" aria-current="${k===view}">${l} <span class="n">${n}</span></a>`).join('')}</div>${body}</section>`;
