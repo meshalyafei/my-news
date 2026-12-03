@@ -177,6 +177,8 @@ dialog.dt::backdrop{background:rgb(0 0 0/.6)}
 .wlst .sale{background:#15803d;color:#fff}
 .wlst .soon{background:var(--c);color:#fff}
 .wlx{background:transparent;color:var(--mute);border:1px solid var(--rule);padding:0 14px;font-size:14px}
+.ad .wh{font:700 15px/1.15 Archivo,sans-serif;color:var(--c)}
+.laterh{margin-top:28px}
 .dtx{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:1px solid var(--rule);background:var(--bg);color:var(--ink);font-size:24px;line-height:1;cursor:pointer}
 @media(max-width:640px){.dtin{grid-template-columns:minmax(0,1fr);padding:20px 16px}.dtin .pst.big,.dtin .tile.big{max-width:220px;margin:0 auto}}
 @media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
@@ -244,7 +246,7 @@ function openD(i){
   const x=REG[i];if(!x)return;
   const d=document.getElementById('dt'),dt=x.details||{};
   const labs=[x.cat,x.tag,x.kind==='sale'?'Sale':x.kind==='event'?'Event':'',x.exclusive===true?'Exclusive':x.exclusive===false?'Third-party':'',x.sub].filter((v,k,a)=>v&&a.indexOf(v)===k);
-  const when=x.date?fmt(x.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'';
+  const when=x.date?fmt(x.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):(x.when?'Expected '+x.when:'');
   let cd='';
   if(x.date&&!x.url){const n=Math.round((Date.parse(x.date)-Date.parse(today()))/864e5),ev=!!x.kind;
     cd=n<0?'':n===0?(ev?'Today':'Out today'):n===1?(ev?'Tomorrow':'Out tomorrow'):(ev?'In ':'Out in ')+n+' days';}
@@ -273,16 +275,17 @@ const wlid=(type,title)=>(type+'-'+norm(title)).slice(0,80)||type+'-x';
 function wlItems(){return WL!==null?WL:(Array.isArray(data&&data.watchlist)?data.watchlist:[])}
 function onList(type,title){return wlItems().some(w=>(w.type===type||(type!=='game'&&w.type!=='game'))&&same(w.title,title))}
 function wlStatus(w){
-  const t=today(),rel=[],sale=[],news=[];let pic='';
+  const t=today(),rel=[],sale=[],news=[],st_later=[];let pic='';
   data.groups.forEach(g=>g.categories.forEach(c=>{
     const ty=TYPE_OF[c.id];
     if(ty&&(ty==='game')!==(w.type==='game'))return;
     (c.upcoming||[]).forEach(u=>{if(!u.kind&&same(w.title,u.title)){if(u.date>=t)rel.push({date:u.date,cat:c.name,color:c.color});pic=pic||u.image||''}});
+    (c.later||[]).forEach(u=>{if(same(w.title,u.title)){st_later.push(u.when||'TBA');pic=pic||u.image||''}});
     liveSales(c).forEach(x=>{if(mentions(w.title,x.name+' '+x.detail))sale.push({...x,cat:c.name,color:c.color})});
     (c.stories||[]).forEach(x=>{if(same(w.title,x.title)||mentions(w.title,x.title)){news.push(x);pic=pic||x.image||''}});
   }));
   rel.sort((a,b)=>a.date<b.date?-1:1);
-  return {rel,sale,news,pic};
+  return {rel,sale,news,pic,later:st_later};
 }
 const daysTo=d=>Math.round((Date.parse(d)-Date.parse(today()))/864e5);
 function saleNow(x){return !(x.status==='upcoming'&&(!x.starts||x.starts>today()))}
@@ -308,6 +311,7 @@ function drawList(){
   h+=items.map(w=>{const st=wlStatus(w),tags=[];
     st.sale.forEach(x=>tags.push(`<span class="sale">${saleNow(x)?'On sale':'Sale soon'}: ${esc(x.name)}</span>`));
     if(st.rel[0]){const n=daysTo(st.rel[0].date);tags.push(`<span class="soon">${n===0?'Out today':'Out '+esc(fmt(st.rel[0].date,{day:'numeric',month:'short'}))+(n<=60?` (in ${n} day${n>1?'s':''})`:'')}</span>`)}
+    if(!st.rel[0]&&st.later[0])tags.push(`<span class="soon">Expected ${esc(st.later[0])}</span>`);
     if(st.news.length)tags.push(`<span>In the news</span>`);
     if(!tags.length)tags.push(`<span>No release date or sale yet</span>`);
     return `<div class="wlrow" style="--c:${esc(L.c)}">${img(st.pic,'pst')||tile({title:w.title,color:L.c},'')}<div><b>${esc(w.title)}</b><span class="hint">${esc(TYPE_NAME[w.type]||'')}</span><div class="wlst">${tags.join('')}</div></div>${WLRO?'':`<button class="wlx" data-rm="${esc(w.id||wlid(w.type,w.title))}" aria-label="Remove ${esc(w.title)}">Remove</button>`}</div>`}).join('');
@@ -365,11 +369,11 @@ function route(){
   const subs=cur.subs||[],subId=x=>x.toLowerCase().replace(/[^a-z0-9]+/g,'-');
   const sub=subs.find(x=>subId(x)===sub0)||null;
   const keep=x=>!sub||x.sub===sub;
-  const stories=cur.stories.filter(keep),ups=upcoming([cur]).filter(keep),sales=liveSales(cur);
+  const stories=cur.stories.filter(keep),ups=upcoming([cur]).filter(keep),sales=liveSales(cur),later=laterOf(cur).filter(keep);
   const views=[['news','News',stories.length]];
   if(cur.guide)views.push(['guide',cur.guide.tab||'Guide',cur.guide.sections.reduce((a,x)=>a+x.items.length,0)]);
   if(cur.sales)views.push(['sales','Sales',sales.length]);
-  views.push(['upcoming','Coming up',ups.length]);
+  views.push(['upcoming','Coming up',ups.length+later.length]);
   const view=views.some(v=>v[0]===view0)?view0:'news';
   let body='';
   const chips=subs.length&&(view==='news'||view==='upcoming')?`<div class="chips">${['All',...subs].map(x=>{const on=x==='All'?!sub:x===sub;return `<a href="#${esc(cur.id)}/${view}${x==='All'?'':'/'+esc(subId(x))}" aria-current="${on}">${esc(x)}</a>`}).join('')}</div>`:'';
@@ -382,13 +386,16 @@ function route(){
   }else if(view==='sales'){
     body=salesBlock([cur],false);
   }else{
-    body=chips+(cur.split?split(ups,agenda,'Events and sales'):(ups.length?agenda(ups):'<p class="none">Nothing scheduled yet.</p>'));
+    body=chips+(cur.split?split(ups,agenda,'Events and sales'):(ups.length?agenda(ups):'<p class="none">Nothing with an exact date yet.</p>'))+
+      (later.length?`<h3 class="laterh"><span class="sw"></span>Later <span class="n">${later.length}</span></h3><p class="focus">Announced, but no exact date yet. Moves up when a date is set.</p>${cur.split?split(later,agendaLater,'Platforms not confirmed yet'):agendaLater(later)}`:'');
   }
   m.innerHTML=`<section class="sec one" style="--c:${esc(cur.color)}"><h3><span class="sw"></span>${esc(cur.name)}</h3><p class="focus">${esc(cur.focus)}</p>
     <div class="views" role="navigation" aria-label="${esc(cur.name)} views">${views.map(([k,l,n])=>`<a href="#${esc(cur.id)}/${k}" aria-current="${k===view}">${l} <span class="n">${n}</span></a>`).join('')}</div>${body}</section>`;
 }
 
 function agenda(list){return `<ol class="agenda">${list.map(u=>`<li class="tap ${u.kind==='sale'||u.kind==='event'?'k-'+u.kind:''}" data-d="${reg(u)}" tabindex="0"><span class="ad"><b>${esc(fmt(u.date,{day:'numeric'}))}</b>${esc(fmt(u.date,{month:'short'}))}<i>${esc(fmt(u.date,{weekday:'short'}))}</i></span><span class="at">${img(u.image,'pst sm')||(CUR&&CUR.posters&&!u.kind?tile(u,'sm'):'')}<span>${u.kind==='sale'||u.kind==='event'?`<span class="kb">${u.kind==='sale'?'Sale':'Event'}</span>`:''}<b>${esc(u.title)}</b>${u.note?`<span class="hint">${esc(u.note)}</span>`:''}</span></span></li>`).join('')}</ol>`}
+function laterOf(c){return (c.later||[]).slice().sort((a,b)=>String(a.sort||'9999').localeCompare(String(b.sort||'9999'))||String(a.title).localeCompare(String(b.title)))}
+function agendaLater(list){return `<ol class="agenda">${list.map(u=>`<li class="tap" data-d="${reg(u)}" tabindex="0"><span class="ad"><b class="wh">${esc(u.when||'TBA')}</b></span><span class="at">${img(u.image,'pst sm')||(CUR&&CUR.posters?tile(u,'sm'):'')}<span><b>${esc(u.title)}</b>${u.note?`<span class="hint">${esc(u.note)}</span>`:''}</span></span></li>`).join('')}</ol>`}
 function split(list,render,extra){
   const ex=list.filter(x=>x.exclusive===true&&!x.kind),tp=list.filter(x=>x.exclusive===false&&!x.kind),other=list.filter(x=>x.kind||typeof x.exclusive!=='boolean');
   const col=(h,l,empty)=>`<div><h4 class="colh">${h} <span class="n">${l.length}</span></h4>${l.length?render(l):`<p class="none">${empty}</p>`}</div>`;
