@@ -159,6 +159,24 @@ dialog.dt::backdrop{background:rgb(0 0 0/.6)}
 .about p{margin:0 0 6px;font-size:15px}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:420px){.facts{grid-template-columns:minmax(0,1fr);gap:0}.facts dd{margin-bottom:8px}}
+.alerts{margin:14px 0 0;display:grid;gap:8px}
+.alerts a{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:10px;background:color-mix(in srgb,var(--c,#15803d) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--c,#15803d) 45%,var(--bg));text-decoration:none;font-weight:600}
+.alerts a .ai{flex:0 0 auto;font-size:20px;line-height:1}
+.alerts a .hint{display:block;font-weight:400}
+.wlform{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.wlform input,.wlform select{min-height:44px;border:1px solid var(--rule);border-radius:10px;padding:0 12px;font:inherit;background:var(--bg);color:var(--ink)}
+.wlform input{flex:1 1 220px}
+.wlform button,.wlx,.go.alt{min-height:44px;border:none;border-radius:999px;padding:0 18px;font:600 15px Inter,system-ui,sans-serif;background:var(--ink);color:var(--bg);cursor:pointer}
+.go.alt{background:transparent;color:var(--ink);border:2px solid var(--c)}
+.go.alt.on{background:var(--c);color:#fff}
+.wlrow{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule)}
+.wlrow .pst,.wlrow .tile{width:56px}
+.wlrow b{display:block;font-size:17px}
+.wlst{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.wlst span{font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--panel)}
+.wlst .sale{background:#15803d;color:#fff}
+.wlst .soon{background:var(--c);color:#fff}
+.wlx{background:transparent;color:var(--mute);border:1px solid var(--rule);padding:0 14px;font-size:14px}
 .dtx{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:1px solid var(--rule);background:var(--bg);color:var(--ink);font-size:24px;line-height:1;cursor:pointer}
 @media(max-width:640px){.dtin{grid-template-columns:minmax(0,1fr);padding:20px 16px}.dtin .pst.big,.dtin .tile.big{max-width:220px;margin:0 auto}}
 @media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
@@ -194,6 +212,7 @@ img{max-width:100%}
     </div>
     <nav id="groups" class="groups" aria-label="Sections"></nav>
     <nav id="tabs" class="subs" aria-label="Categories"></nav>
+    <div id="alerts" class="alerts" hidden></div>
   </div>
 </header>
 
@@ -219,7 +238,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const safeUrl=u=>/^https:\/\//.test(u||'')?u:'#';
 const fmt=(d,o)=>new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',Object.assign({timeZone:'UTC'},o));
 let REG=[],CUR=null,data=null,IMGS={};
-const reg=x=>(REG.push({...x,color:x.color||(CUR&&CUR.color),cat:CUR&&CUR.name}),REG.length-1);
+const reg=x=>(REG.push({...x,color:x.color||(CUR&&CUR.color),cat:CUR&&CUR.name,catId:CUR&&CUR.id}),REG.length-1);
 function tile(x,cls){const t=String(x.title||''),sm=cls==='sm';return `<span class="tile ${cls}" style="--c:${esc(x.color||(CUR&&CUR.color)||'#555')}" aria-hidden="true">${esc(sm?t.replace(/[^A-Za-z0-9 ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase():t)}</span>`}
 function openD(i){
   const x=REG[i];if(!x)return;
@@ -232,14 +251,97 @@ function openD(i){
   const top=[...(dt.watch?[['Where to watch',dt.watch]]:[]),...(dt.rating?[['Age rating',dt.rating]]:[])],facts=(dt.facts||[]).slice(0,7),dl=l=>l.length?`<dl class="facts">${l.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:'';
   const wl=dt.from?'https://en.wikipedia.org/wiki/'+encodeURIComponent(String(dt.from).replace(/ /g,'_')):'';
   const book=dt.book&&safeUrl(dt.book)!=='#'?dt.book:'';
+  const wty=!x.kind&&x.catId&&TYPE_OF[x.catId];
+  const wtitle=wty?(dt.from&&x.wiki_about!==false?String(dt.from).replace(/\s*\([^)]*\)\s*$/,''):(!x.url?String(x.title).replace(/\s+S\d+$/,''):'')):'';
   d.style.setProperty('--c',x.color||'#555');
-  d.querySelector('.dtin').innerHTML=`${img(x.image,'pst big')||tile(x,'big')}<div><div class="dtl">${labs.map(l=>`<span class="chip">${esc(l)}</span>`).join('')}</div><h2>${esc(x.title)}</h2>${when?`<p class="dtd">${x.url?'Published ':''}${esc(when)}${cd?` <span class="cd">${esc(cd)}</span>`:''}</p>`:''}${x.summary||x.note?`<p class="dtb">${esc(x.summary||x.note)}</p>`:''}${dl(top)}${dt.about||facts.length?`<div class="about"><h3>About ${esc(dt.from||'')}</h3>${dl(facts)}${dt.about?`<p>${esc(dt.about)}</p>`:''}<p class="src">From Wikipedia: <a href="${esc(wl)}" target="_blank" rel="noopener">${esc(dt.from)}</a></p></div>`:''}${x.source?`<p class="src">Source: ${esc(x.source)}</p>`:''}<div class="btns">${x.url&&safeUrl(x.url)!=='#'?`<a class="go" href="${esc(x.url)}" target="_blank" rel="noopener">Read the full story</a>`:''}${book?`<a class="go" href="${esc(book)}" target="_blank" rel="noopener">Book at Novo</a>`:''}</div></div>`;
+  d.querySelector('.dtin').innerHTML=`${img(x.image,'pst big')||tile(x,'big')}<div><div class="dtl">${labs.map(l=>`<span class="chip">${esc(l)}</span>`).join('')}</div><h2>${esc(x.title)}</h2>${when?`<p class="dtd">${x.url?'Published ':''}${esc(when)}${cd?` <span class="cd">${esc(cd)}</span>`:''}</p>`:''}${x.summary||x.note?`<p class="dtb">${esc(x.summary||x.note)}</p>`:''}${wtitle&&WLDB&&!WLRO?`<p style="margin:0 0 16px"><button class="go alt" type="button" data-wl="${esc(wtitle)}" data-ty="${esc(wty)}"></button></p>`:''}${dl(top)}${dt.about||facts.length?`<div class="about"><h3>About ${esc(dt.from||'')}</h3>${dl(facts)}${dt.about?`<p>${esc(dt.about)}</p>`:''}<p class="src">From Wikipedia: <a href="${esc(wl)}" target="_blank" rel="noopener">${esc(dt.from)}</a></p></div>`:''}${x.source?`<p class="src">Source: ${esc(x.source)}</p>`:''}<div class="btns">${x.url&&safeUrl(x.url)!=='#'?`<a class="go" href="${esc(x.url)}" target="_blank" rel="noopener">Read the full story</a>`:''}${book?`<a class="go" href="${esc(book)}" target="_blank" rel="noopener">Book at Novo</a>`:''}</div></div>`;
+  const wb=d.querySelector('[data-wl]');if(wb)wlBtn(wb);
   d.showModal();d.querySelector('.dtx').focus();
 }
 
 
+
+// ---- My lists (want to play / want to watch) ----
+const LISTS=[{id:'play',name:'Want to play',types:['game'],add:'Add a game, e.g. Metroid Ravenous',c:'#e4000f'},{id:'watch',name:'Want to watch',types:['show','film'],add:'Add a show or film, e.g. Dune: Part Three',c:'#7b3fe4'}];
+const TYPE_OF={nintendo:'game',playstation:'game',steam:'game',tv:'show',films:'film',novo:'film'};
+const TYPE_NAME={game:'Game',show:'TV show',film:'Film'};
+let WL=null,WLDB=null,WLRO=true,WLMSG='';
+const norm=s=>String(s||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/\b(s\d+|season \d+|switch 2 edition)\b/g,' ').replace(/[^a-z0-9]+/g,'');
+const same=(a,b)=>{a=norm(a);b=norm(b);return a.length>=4&&b.length>=4&&(a===b||b.includes(a)||a.includes(b))};
+const mentions=(t,text)=>{t=norm(t);return t.length>=4&&norm(text).includes(t)};
+const wlid=(type,title)=>(type+'-'+norm(title)).slice(0,80)||type+'-x';
+function wlItems(){return WL!==null?WL:(Array.isArray(data&&data.watchlist)?data.watchlist:[])}
+function onList(type,title){return wlItems().some(w=>(w.type===type||(type!=='game'&&w.type!=='game'))&&same(w.title,title))}
+function wlStatus(w){
+  const t=today(),rel=[],sale=[],news=[];let pic='';
+  data.groups.forEach(g=>g.categories.forEach(c=>{
+    const ty=TYPE_OF[c.id];
+    if(ty&&(ty==='game')!==(w.type==='game'))return;
+    (c.upcoming||[]).forEach(u=>{if(!u.kind&&same(w.title,u.title)){if(u.date>=t)rel.push({date:u.date,cat:c.name,color:c.color});pic=pic||u.image||''}});
+    liveSales(c).forEach(x=>{if(mentions(w.title,x.name+' '+x.detail))sale.push({...x,cat:c.name,color:c.color})});
+    (c.stories||[]).forEach(x=>{if(same(w.title,x.title)||mentions(w.title,x.title)){news.push(x);pic=pic||x.image||''}});
+  }));
+  rel.sort((a,b)=>a.date<b.date?-1:1);
+  return {rel,sale,news,pic};
+}
+const daysTo=d=>Math.round((Date.parse(d)-Date.parse(today()))/864e5);
+function saleNow(x){return !(x.status==='upcoming'&&(!x.starts||x.starts>today()))}
+function alertsFor(){
+  const out=[];
+  wlItems().forEach(w=>{const st=wlStatus(w),L=w.type==='game'?'play':'watch',col=w.type==='game'?'#15803d':'#7b3fe4';
+    st.sale.filter(saleNow).slice(0,1).forEach(x=>out.push({i:'\u{1F3F7}\uFE0F',c:'#15803d',l:L,t:`${w.title} is on sale`,h:`${x.name}${x.ends?', ends '+fmt(x.ends,{day:'numeric',month:'short'}):''}`}));
+    const r=st.rel[0];if(r){const n=daysTo(r.date);if(n<=7)out.push({i:w.type==='game'?'\u{1F3AE}':'\u{1F3AC}',c:col,l:L,t:n===0?`${w.title} is out today`:n===1?`${w.title} is out tomorrow`:`${w.title} is out in ${n} days`,h:`${fmt(r.date,{weekday:'long',day:'numeric',month:'long'})}, ${r.cat}`})}
+  });
+  return out;
+}
+function drawAlerts(){
+  const el=document.getElementById('alerts');if(!el||!data)return;
+  const a=alertsFor();el.hidden=!a.length;
+  el.innerHTML=a.map(x=>`<a href="#lists/${x.l}" style="--c:${esc(x.c)}"><span class="ai" aria-hidden="true">${x.i}</span><span>${esc(x.t)}<span class="hint">${esc(x.h)}</span></span></a>`).join('');
+}
+function drawList(){
+  const box=document.getElementById('wlbody');if(!box)return;
+  const L=LISTS.find(x=>x.id===box.dataset.l)||LISTS[0];
+  const items=wlItems().filter(w=>L.types.includes(w.type)).sort((a,b)=>String(b.added||'').localeCompare(String(a.added||'')));
+  let h=WLMSG?`<p class="none">${esc(WLMSG)}</p>`:'';
+  if(!items.length)h+=`<p class="none">Nothing here yet. Add one above${WLRO?' on your Claude page':''}, or open any ${L.id==='play'?'game':'show or film'} and tap <b>+ ${esc(L.name)}</b>.</p>`;
+  h+=items.map(w=>{const st=wlStatus(w),tags=[];
+    st.sale.forEach(x=>tags.push(`<span class="sale">${saleNow(x)?'On sale':'Sale soon'}: ${esc(x.name)}</span>`));
+    if(st.rel[0]){const n=daysTo(st.rel[0].date);tags.push(`<span class="soon">${n===0?'Out today':'Out '+esc(fmt(st.rel[0].date,{day:'numeric',month:'short'}))+(n<=60?` (in ${n} day${n>1?'s':''})`:'')}</span>`)}
+    if(st.news.length)tags.push(`<span>In the news</span>`);
+    if(!tags.length)tags.push(`<span>No release date or sale yet</span>`);
+    return `<div class="wlrow" style="--c:${esc(L.c)}">${img(st.pic,'pst')||tile({title:w.title,color:L.c},'')}<div><b>${esc(w.title)}</b><span class="hint">${esc(TYPE_NAME[w.type]||'')}</span><div class="wlst">${tags.join('')}</div></div>${WLRO?'':`<button class="wlx" data-rm="${esc(w.id||wlid(w.type,w.title))}" aria-label="Remove ${esc(w.title)}">Remove</button>`}</div>`}).join('');
+  box.innerHTML=h;
+}
+function listsView(lid){
+  const L=LISTS.find(x=>x.id===lid)||LISTS[0];
+  document.getElementById('tabs').hidden=false;
+  document.getElementById('tabs').innerHTML=LISTS.map(x=>`<a href="#lists/${x.id}" style="--c:${x.c}" aria-current="${x===L}"><span class="sw"></span>${esc(x.name)} <span class="n">${wlItems().filter(w=>x.types.includes(w.type)).length}</span></a>`).join('');
+  const form=WLRO?(WLDB===null&&window.claude?'':`<p class="hint" style="margin:12px 0">You add and remove items on your Claude page. This copy updates every morning.</p>`):
+    `<form class="wlform" id="wlform"><input id="wlt" required maxlength="120" placeholder="${esc(L.add)}" aria-label="Title">${L.id==='watch'?'<select id="wlty" aria-label="Type"><option value="show">TV show</option><option value="film">Film</option></select>':''}<button type="submit">Add</button></form>`;
+  document.getElementById('main').innerHTML=`<section class="sec one" style="--c:${L.c}"><h3><span class="sw"></span>${esc(L.name)}</h3><p class="focus">${L.id==='play'?'Games you want to play. You get an alert when one goes on sale or is about to come out.':'Shows and films you want to watch. You get an alert when one is about to come out.'}</p>${form}<div id="wlbody" data-l="${L.id}"></div></section>`;
+  drawList();
+}
+async function wlAdd(type,title){
+  title=String(title||'').trim().slice(0,120);if(!WLDB||!title)return;
+  try{await WLDB.doc(wlid(type,title)).set({title,type,added:new Date().toISOString()})}catch(e){WLMSG='That could not be saved. Try again in a moment.';drawList()}
+}
+async function wlRemove(id){if(!WLDB)return;try{await WLDB.doc(id).delete()}catch(e){WLMSG='That could not be removed. Try again in a moment.';drawList()}}
+function wlRefresh(){drawAlerts();drawList();const L=(location.hash||'').slice(1).split('/');if(L[0]==='lists'){const t=document.getElementById('tabs');t.querySelectorAll('a').forEach((a,k)=>{const n=a.querySelector('.n');if(n)n.textContent=wlItems().filter(w=>LISTS[k].types.includes(w.type)).length})}const b=document.querySelector('#dt[open] [data-wl]');if(b)wlBtn(b)}
+function wlBtn(b){const on=onList(b.dataset.ty,b.dataset.wl);b.classList.toggle('on',on);b.textContent=on?'\u2713 On your list':'+ '+(b.dataset.ty==='game'?'Want to play':'Want to watch')}
+(async()=>{
+  if(!window.claude||typeof window.claude.use!=='function')return;
+  let db=null;try{db=await window.claude.use('db')}catch(e){}
+  if(!db){WLDB=false;if(data)route();return}
+  const col=db.collection('watchlist');WLDB=col;WLRO=false;if(data)route();
+  const timer=setTimeout(()=>{WLMSG='Your list is still loading. It may be out of date.';wlRefresh()},10000);
+  col.onSnapshot(sn=>{if(!sn.metadata.fromCache){clearTimeout(timer);WLMSG=''}WL=sn.docs.map(d=>({id:d.id,...d.data()}));wlRefresh()},
+    e=>{clearTimeout(timer);WLMSG='Your list could not be loaded right now.';if(e&&e.code==='revoked'){WLRO=true}wlRefresh()});
+})();
+
 function route(){
   if(!data)return;
+  drawAlerts();
   REG=[];CUR=null;
   const [id,view0,sub0]=(location.hash||'').slice(1).split('/');
   const groups=data.groups;
@@ -247,7 +349,8 @@ function route(){
   if(!g){for(const x of groups){const c=x.categories.find(c=>c.id===id);if(c){g=x;cur=c}}}
   if(!g)g=groups[0];
   if(!cur&&g.categories.length===1)cur=g.categories[0];
-  document.getElementById('groups').innerHTML=groups.map(x=>`<a href="#${esc(x.id)}" aria-current="${x===g}">${esc(x.name)}</a>`).join('');
+  document.getElementById('groups').innerHTML=groups.map(x=>`<a href="#${esc(x.id)}" aria-current="${x===g&&id!=='lists'}">${esc(x.name)}</a>`).join('')+`<a href="#lists" aria-current="${id==='lists'}">My lists</a>`;
+  if(id==='lists'){document.getElementById('cal').hidden=true;listsView(view0);return}
   const t=document.getElementById('tabs');
   t.hidden=g.categories.length<2;
   t.innerHTML=`<a href="#${esc(g.id)}" aria-current="${!cur}">Overview</a>`+
@@ -352,6 +455,9 @@ MAIN.addEventListener('click',e=>{if(e.target.closest('a'))return;const t=e.targ
 MAIN.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-d]')){e.preventDefault();openD(+e.target.dataset.d)}});
 DT.addEventListener('click',e=>{if(e.target===DT)DT.close()});
 DT.querySelector('.dtx').addEventListener('click',()=>DT.close());
+DT.addEventListener('click',e=>{const b=e.target.closest('[data-wl]');if(!b)return;const ty=b.dataset.ty,t=b.dataset.wl;if(onList(ty,t)){const w=wlItems().find(w=>(w.type===ty||(ty!=='game'&&w.type!=='game'))&&same(w.title,t));if(w)wlRemove(w.id||wlid(w.type,w.title))}else wlAdd(ty,t)});
+MAIN.addEventListener('submit',e=>{if(e.target.id!=='wlform')return;e.preventDefault();const i=document.getElementById('wlt'),s=document.getElementById('wlty');wlAdd(s?s.value:'game',i.value);i.value='';i.focus()});
+MAIN.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b)wlRemove(b.dataset.rm)});
 
 const B=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
 const KEY='myNewsKey';
