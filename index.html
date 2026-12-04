@@ -254,7 +254,7 @@ function openD(i){
   const top=[...(dt.watch?[['Where to watch',dt.watch]]:[]),...(dt.rating?[['Age rating',dt.rating]]:[])],facts=(dt.facts||[]).slice(0,7),dl=l=>l.length?`<dl class="facts">${l.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:'';
   const wl=dt.from?'https://en.wikipedia.org/wiki/'+encodeURIComponent(String(dt.from).replace(/ /g,'_')):'';
   const book=dt.book&&safeUrl(dt.book)!=='#'?dt.book:'';
-  const wty=!x.kind&&x.catId&&TYPE_OF[x.catId];
+  const wty=!x.kind&&x.catId&&(x.catId==='anime'?(x.sub==='Films'?'film':'show'):TYPE_OF[x.catId]);
   const wtitle=wty?(dt.from&&x.wiki_about!==false?String(dt.from).replace(/\s*\([^)]*\)\s*$/,''):(!x.url?String(x.title).replace(/\s+S\d+$/,''):'')):'';
   d.style.setProperty('--c',x.color||'#555');
   d.querySelector('.dtin').innerHTML=`${img(x.image,'pst big')||tile(x,'big')}<div><div class="dtl">${labs.map(l=>`<span class="chip">${esc(l)}</span>`).join('')}</div><h2>${esc(x.title)}</h2>${when?`<p class="dtd">${x.url?'Published ':''}${esc(when)}${cd?` <span class="cd">${esc(cd)}</span>`:''}</p>`:''}${x.summary||x.note?`<p class="dtb">${esc(x.summary||x.note)}</p>`:''}${wtitle&&WLDB&&!WLRO?`<p style="margin:0 0 16px"><button class="go alt" type="button" data-wl="${esc(wtitle)}" data-ty="${esc(wty)}"></button></p>`:''}${dl(top)}${dt.about||facts.length?`<div class="about"><h3>About ${esc(dt.from||'')}</h3>${dl(facts)}${dt.about?`<p>${esc(dt.about)}</p>`:''}<p class="src">From Wikipedia: <a href="${esc(wl)}" target="_blank" rel="noopener">${esc(dt.from)}</a></p></div>`:''}${x.source?`<p class="src">Source: ${esc(x.source)}</p>`:''}<div class="btns">${x.url&&safeUrl(x.url)!=='#'?`<a class="go" href="${esc(x.url)}" target="_blank" rel="noopener">Read the full story</a>`:''}${book?`<a class="go" href="${esc(book)}" target="_blank" rel="noopener">Book at Novo</a>`:''}</div></div>`;
@@ -278,7 +278,7 @@ function onList(type,title){return wlItems().some(w=>(w.type===type||(type!=='ga
 function wlStatus(w){
   const t=today(),rel=[],sale=[],news=[],st_later=[];let pic='';
   data.groups.forEach(g=>g.categories.forEach(c=>{
-    const ty=TYPE_OF[c.id];
+    const ty=TYPE_OF[c.id]||(c.id==='anime'?'show':'');
     if(ty&&(ty==='game')!==(w.type==='game'))return;
     (c.upcoming||[]).forEach(u=>{if(!u.kind&&same(w.title,u.title)){if(u.date>=t)rel.push({date:u.date,cat:c.name,color:c.color});pic=pic||u.image||''}});
     (c.later||[]).forEach(u=>{if(same(w.title,u.title)){st_later.push(u.when||'TBA');pic=pic||u.image||''}});
