@@ -169,6 +169,7 @@ dialog.dt::backdrop{background:rgb(0 0 0/.6)}
 .wlform button,.wlx,.go.alt{min-height:44px;border:none;border-radius:999px;padding:0 18px;font:600 15px Inter,system-ui,sans-serif;background:var(--ink);color:var(--bg);cursor:pointer}
 .go.alt{background:transparent;color:var(--ink);border:2px solid var(--c)}
 .go.alt.on{background:var(--c);color:#fff}
+#gherr:empty{display:none}.ghbox{margin-top:22px;padding:16px;border:1px solid var(--rule);border-radius:14px}.ghbox h4{margin:0 0 8px;font:600 16px Inter,system-ui,sans-serif}.ghbox ol{margin:0 0 8px;padding-left:20px;line-height:1.55}.ghbox li{margin-bottom:6px}.linkb{background:none;border:none;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}
 .wlrow{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule)}
 .wlrow .pst,.wlrow .tile{width:56px}
 .wlrow b{display:block;font-size:17px}
@@ -307,7 +308,7 @@ function drawList(){
   const L=LISTS.find(x=>x.id===box.dataset.l)||LISTS[0];
   const items=wlItems().filter(w=>L.types.includes(w.type)).sort((a,b)=>String(b.added||'').localeCompare(String(a.added||'')));
   let h=WLMSG?`<p class="none">${esc(WLMSG)}</p>`:'';
-  if(!items.length)h+=`<p class="none">Nothing here yet. Add one above${WLRO?' on your Claude page':''}, or open any ${L.id==='play'?'game':'show or film'} and tap <b>+ ${esc(L.name)}</b>.</p>`;
+  if(!items.length)h+=WLRO?`<p class="none">Nothing here yet. Connect below to add from this app, or add on your Claude page.</p>`:`<p class="none">Nothing here yet. Add one above, or open any ${L.id==='play'?'game':'show or film'} and tap <b>+ ${esc(L.name)}</b>.</p>`;
   h+=items.map(w=>{const st=wlStatus(w),tags=[];
     st.sale.forEach(x=>tags.push(`<span class="sale">${saleNow(x)?'On sale':'Sale soon'}: ${esc(x.name)}</span>`));
     if(st.rel[0]){const n=daysTo(st.rel[0].date);tags.push(`<span class="soon">${n===0?'Out today':'Out '+esc(fmt(st.rel[0].date,{day:'numeric',month:'short'}))+(n<=60?` (in ${n} day${n>1?'s':''})`:'')}</span>`)}
@@ -321,14 +322,14 @@ function listsView(lid){
   const L=LISTS.find(x=>x.id===lid)||LISTS[0];
   document.getElementById('tabs').hidden=false;
   document.getElementById('tabs').innerHTML=LISTS.map(x=>`<a href="#lists/${x.id}" style="--c:${x.c}" aria-current="${x===L}"><span class="sw"></span>${esc(x.name)} <span class="n">${wlItems().filter(w=>x.types.includes(w.type)).length}</span></a>`).join('');
-  const form=WLRO?(WLDB===null&&window.claude?'':`<p class="hint" style="margin:12px 0">You add and remove items on your Claude page. This copy updates every morning.</p>`):
+  const form=WLRO?'':
     `<form class="wlform" id="wlform"><input id="wlt" required maxlength="120" placeholder="${esc(L.add)}" aria-label="Title">${L.id==='watch'?'<select id="wlty" aria-label="Type"><option value="show">TV show</option><option value="film">Film</option></select>':''}<button type="submit">Add</button></form>`;
-  document.getElementById('main').innerHTML=`<section class="sec one" style="--c:${L.c}"><h3><span class="sw"></span>${esc(L.name)}</h3><p class="focus">${L.id==='play'?'Games you want to play. You get an alert when one goes on sale or is about to come out.':'Shows and films you want to watch. You get an alert when one is about to come out.'}</p>${form}<div id="wlbody" data-l="${L.id}"></div></section>`;
+  document.getElementById('main').innerHTML=`<section class="sec one" style="--c:${L.c}"><h3><span class="sw"></span>${esc(L.name)}</h3><p class="focus">${L.id==='play'?'Games you want to play. You get an alert when one goes on sale or is about to come out.':'Shows and films you want to watch. You get an alert when one is about to come out.'}</p>${form}<div id="wlbody" data-l="${L.id}"></div>${ghPanel()}</section>`;
   drawList();
 }
 async function wlAdd(type,title){
   title=String(title||'').trim().slice(0,120);if(!WLDB||!title)return;
-  try{await WLDB.doc(wlid(type,title)).set({title,type,added:new Date().toISOString()})}catch(e){WLMSG='That could not be saved. Try again in a moment.';drawList()}
+  try{await WLDB.doc(wlid(type,title)).set({title,type,added:new Date().toISOString()})}catch(e){WLMSG='That could not be saved. Check your connection and try again.';drawList()}
 }
 async function wlRemove(id){if(!WLDB)return;try{await WLDB.doc(id).delete()}catch(e){WLMSG='That could not be removed. Try again in a moment.';drawList()}}
 function wlRefresh(){drawAlerts();drawList();const L=(location.hash||'').slice(1).split('/');if(L[0]==='lists'){const t=document.getElementById('tabs');t.querySelectorAll('a').forEach((a,k)=>{const n=a.querySelector('.n');if(n)n.textContent=wlItems().filter(w=>LISTS[k].types.includes(w.type)).length})}const b=document.querySelector('#dt[open] [data-wl]');if(b)wlBtn(b)}
@@ -343,6 +344,59 @@ function wlBtn(b){const on=onList(b.dataset.ty,b.dataset.wl);b.classList.toggle(
     e=>{clearTimeout(timer);WLMSG='Your list could not be loaded right now.';if(e&&e.code==='revoked'){WLRO=true}wlRefresh()});
 })();
 
+
+// ---- App list: saved in Meshal's private GitHub repo (only reachable with the key on this device) ----
+const GHREPO='meshalyafei/my-lists',GHFILE='list.json',GHKEY='my-lists-key';
+let GHTOK=null,GHSTATE=null,GHSHA=null,GHERR='';
+try{GHTOK=localStorage.getItem(GHKEY)}catch(e){}
+const b64u=t=>{const b=new TextEncoder().encode(t);let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(s)};
+const u64=t=>new TextDecoder().decode(Uint8Array.from(atob(String(t).replace(/\s/g,'')),c=>c.charCodeAt(0)));
+async function ghReq(method,body,tok){
+  const r=await fetch(`https://api.github.com/repos/${GHREPO}/contents/${GHFILE}`+(method==='GET'?'?t='+Date.now():''),{method,cache:'no-store',headers:{'Authorization':'Bearer '+(tok||GHTOK),'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:body?JSON.stringify(body):undefined});
+  return r;
+}
+async function ghLoad(tok){
+  const r=await ghReq('GET',null,tok);
+  if(r.status===404){const rr=await fetch(`https://api.github.com/repos/${GHREPO}`,{headers:{'Authorization':'Bearer '+(tok||GHTOK),'Accept':'application/vnd.github+json'}});if(!rr.ok)throw new Error('norepo');GHSHA=null;return {items:{},removed:{}}}
+  if(r.status===401||r.status===403)throw new Error('badkey');
+  if(!r.ok)throw new Error('net');
+  const j=await r.json();GHSHA=j.sha;
+  let st={};try{st=JSON.parse(u64(j.content))}catch(e){}
+  return {items:st.items&&typeof st.items==='object'?st.items:{},removed:st.removed&&typeof st.removed==='object'?st.removed:{}};
+}
+async function ghSave(change){
+  for(let k=0;k<3;k++){
+    const st=await ghLoad();change(st);
+    const r=await ghReq('PUT',{message:'Update list from the app',content:b64u(JSON.stringify(st,null,1)),...(GHSHA?{sha:GHSHA}:{})});
+    if(r.ok){const j=await r.json();GHSHA=j.content&&j.content.sha;GHSTATE=st;ghMerge();return}
+    if(r.status!==409&&r.status!==422)throw new Error('save');
+  }
+  throw new Error('save');
+}
+function ghMerge(){
+  const st=GHSTATE||{items:{},removed:{}},out={};
+  (Array.isArray(data&&data.watchlist)?data.watchlist:[]).forEach(w=>{const id=w.id||wlid(w.type,w.title),rm=st.removed[id];if(!(rm&&rm>=String(w.added||'')))out[id]={id,...w}});
+  Object.entries(st.items).forEach(([id,w])=>{if(w&&w.title)out[id]={id,title:String(w.title).slice(0,120),type:['game','show','film'].includes(w.type)?w.type:'game',added:w.added||''}});
+  WL=Object.values(out);wlRefresh();
+}
+const GHDB={doc:id=>({
+  set:o=>ghSave(st=>{st.items[id]=o;delete st.removed[id]}),
+  delete:()=>ghSave(st=>{delete st.items[id];st.removed[id]=new Date().toISOString()})})};
+async function ghInit(){
+  if(!GHTOK){if(data)route();return}
+  WLDB=GHDB;WLRO=false;
+  try{GHSTATE=await ghLoad();GHERR='';ghMerge()}
+  catch(e){GHERR=e.message==='badkey'||e.message==='norepo'?'Your list key no longer works. Add a new one below.':'Your list could not be loaded right now. Check your connection.';if(e.message==='badkey'||e.message==='norepo'){WLDB=null;WLRO=true}ghMerge()}
+  if(data&&(location.hash||'').startsWith('#lists'))route();
+}
+function ghPanel(){
+  if(GHTOK&&!GHERR)return `<p class="hint" style="margin:14px 0 0">Your list is saved privately and syncs with your Claude page every morning. <button class="linkb" type="button" id="ghoff">Disconnect this device</button></p>`;
+  return `<div class="ghbox"><h4>Add from the app</h4>${GHERR?`<p class="none">${esc(GHERR)}</p>`:''}<ol>
+<li>On github.com, make a new <b>private</b> repository named <b>my-lists</b> (if you have not yet).</li>
+<li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>. Under Repository access pick <b>Only select repositories</b> and choose <b>my-lists</b>. Under Permissions, set <b>Contents</b> to <b>Read and write</b>. Then tap Generate and copy the key.</li>
+<li>Paste it here. It stays on this device only. Don't send it to anyone, including in chat.</li></ol>
+<form class="wlform" id="ghform"><input id="ghtok" type="password" required autocomplete="off" placeholder="Paste your key (starts with github_pat_)" aria-label="GitHub key"><button type="submit">Connect</button></form><p class="none" id="gherr" role="alert"></p></div>`;
+}
 function route(){
   if(!data)return;
   drawAlerts();
@@ -464,7 +518,13 @@ DT.addEventListener('click',e=>{if(e.target===DT)DT.close()});
 DT.querySelector('.dtx').addEventListener('click',()=>DT.close());
 DT.addEventListener('click',e=>{const b=e.target.closest('[data-wl]');if(!b)return;const ty=b.dataset.ty,t=b.dataset.wl;if(onList(ty,t)){const w=wlItems().find(w=>(w.type===ty||(ty!=='game'&&w.type!=='game'))&&same(w.title,t));if(w)wlRemove(w.id||wlid(w.type,w.title))}else wlAdd(ty,t)});
 MAIN.addEventListener('submit',e=>{if(e.target.id!=='wlform')return;e.preventDefault();const i=document.getElementById('wlt'),s=document.getElementById('wlty');wlAdd(s?s.value:'game',i.value);i.value='';i.focus()});
-MAIN.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b)wlRemove(b.dataset.rm)});
+MAIN.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b)wlRemove(b.dataset.rm);if(e.target.id==='ghoff'){try{localStorage.removeItem(GHKEY)}catch(_){}GHTOK=null;GHSTATE=null;WLDB=null;WLRO=true;WL=null;route()}});
+MAIN.addEventListener('submit',async e=>{if(e.target.id!=='ghform')return;e.preventDefault();const i=document.getElementById('ghtok'),er=document.getElementById('gherr'),bt=e.target.querySelector('button');const tok=i.value.trim();
+  if(!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(tok)){er.textContent='That does not look like a GitHub key. It should start with github_pat_.';return}
+  bt.disabled=true;bt.textContent='Checking\u2026';er.textContent='';
+  try{await ghLoad(tok);const r=await fetch(`https://api.github.com/repos/${GHREPO}`,{headers:{'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json'}});const j=r.ok?await r.json():{};if(!j.private){er.textContent='The my-lists repository must be private.';bt.disabled=false;bt.textContent='Connect';return}
+    try{localStorage.setItem(GHKEY,tok)}catch(_){}GHTOK=tok;GHERR='';await ghInit();route()}
+  catch(x){er.textContent=x.message==='norepo'?'I could not find a repository named my-lists. Make it first (step 1), and pick it in the key settings.':x.message==='badkey'?'That key did not work. Check that it can read and write my-lists.':'Could not check the key. Check your connection.';bt.disabled=false;bt.textContent='Connect'}});
 
 const B=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
 const KEY='myNewsKey';
@@ -488,7 +548,7 @@ function show(p){
   document.getElementById('edition').textContent=data.edition||'';
   const t=new Date(data.updated);
   document.getElementById('updated').textContent='Updated '+t.toLocaleString('en-GB',{timeZone:'Asia/Qatar',hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'})+' Doha time';
-  route();
+  route();ghInit();
 }
 document.getElementById('lockform').addEventListener('submit',async ev=>{
   ev.preventDefault();

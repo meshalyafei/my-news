@@ -11,7 +11,7 @@ news=json.load(open(os.path.join(src,"news.json")))
 imgs={}
 for g in news.get("groups",[]):
     for c in g["categories"]:
-        for it in c.get("stories",[])+c.get("upcoming",[]):
+        for it in c.get("stories",[])+c.get("upcoming",[])+c.get("later",[]):
             p=it.get("image")
             if p and p not in imgs and os.path.exists(os.path.join(src,p)):
                 imgs[p]="data:image/jpeg;base64,"+b64(open(os.path.join(src,p),"rb").read())
